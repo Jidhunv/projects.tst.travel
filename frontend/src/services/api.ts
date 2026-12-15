@@ -289,6 +289,8 @@ export const api = {
   createQuestion: (data: any) => apiClient.post<ApiResponse<any>>('/questionnaire-master', data),
   updateQuestion: (id: string, data: any) => apiClient.patch<ApiResponse<any>>(`/questionnaire-master/${id}`, data),
   deleteQuestion: (id: string) => apiClient.delete<ApiResponse<any>>(`/questionnaire-master/${id}`),
+  setStageMandatory: (stage: string, mandatory: boolean) =>
+    apiClient.patch<ApiResponse<any>>(`/questionnaire-master/stages/${encodeURIComponent(stage)}`, { mandatory }),
   getStageHistory: (oppId: string) => apiClient.get<ApiResponse<any>>(`/opportunities/${oppId}/stage-history`),
   getQuestionnaire: (oppId: string) => apiClient.get<ApiResponse<any>>(`/opportunities/${oppId}/questionnaire`),
   saveQuestionAnswer: (oppId: string, key: string, data: { value?: string | null; status?: string }) =>

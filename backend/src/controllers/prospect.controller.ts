@@ -344,14 +344,11 @@ export class LeadController {
         throw new AppError(403, 'You can only convert your own leads');
       }
 
-      // The Customer engagement questions are answered before the deal is created. Checked first, so a
-      // refused conversion changes nothing.
+      // The Customer engagement questions are optional: only the ones that were answered are saved.
       const answers = req.body?.engagement ?? {};
-      const missing = ENGAGEMENT_KEYS.filter((key) => typeof answers[key] !== 'string' || !answers[key].trim());
-      if (missing.length) {
-        throw new AppError(400, `Answer the Customer engagement questions first: ${missing.join(', ')}`);
-      }
-      const engagement = Object.fromEntries(ENGAGEMENT_KEYS.map((key) => [key, answers[key].trim()]));
+      const engagement = Object.fromEntries(
+        ENGAGEMENT_KEYS.filter((key) => typeof answers[key] === 'string' && answers[key].trim()).map((key) => [key, answers[key].trim()])
+      );
       const opportunity = await leadService.convertLeadToOpportunity(id, req.user!.id, engagement);
 
       logger.info(

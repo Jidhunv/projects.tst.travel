@@ -1,6 +1,6 @@
 import { AppDataSource } from '../config/database';
 import { AppError } from '../middleware/errorHandler';
-import { Question, WON, LOST, FIRST_FOUR, prerequisiteStages, visibleStages, validateValue } from '../utils/questionnaire';
+import { Question, WON, LOST, FIRST_FOUR, prerequisiteStages, visibleStages, validateValue, applyStageSettings } from '../utils/questionnaire';
 
 export interface GateContext {
   actorId: string;
@@ -30,12 +30,21 @@ const isEarlier = (a: string, b: string) => {
 };
 
 class QuestionnaireService {
+  // The on/off switch for mandatory filling, per stage. A stage with no row is on.
+  async stageSettings(): Promise<Record<string, boolean>> {
+    const rows: any[] = await AppDataSource.query('SELECT stage, mandatory FROM questionnaire_stage_settings');
+    return Object.fromEntries(rows.map((r) => [r.stage, !!r.mandatory]));
+  }
+
   // The live question master. Retired questions are hidden here, but their saved answers are kept.
+  // A stage whose mandatory switch is off has all its questions returned as optional, so every gate
+  // and every screen reads the same flags.
   async bank(): Promise<Question[]> {
-    const rows: any[] = await AppDataSource.query(
-      'SELECT "questionKey", stage, position, text, type, mandatory, options, help FROM questions WHERE "isActive" = TRUE ORDER BY stage, position, "questionKey"'
-    );
-    return rows.map(toQuestion);
+    const [rows, settings]: [any[], Record<string, boolean>] = await Promise.all([
+      AppDataSource.query('SELECT "questionKey", stage, position, text, type, mandatory, options, help FROM questions WHERE "isActive" = TRUE ORDER BY stage, position, "questionKey"'),
+      this.stageSettings(),
+    ]);
+    return applyStageSettings(rows.map(toQuestion), settings);
   }
 
   private async loadOpp(oppId: string) {

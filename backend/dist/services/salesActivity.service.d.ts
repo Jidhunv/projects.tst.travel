@@ -31,6 +31,8 @@ export declare function summary(user: AuthUser | undefined, input: SalesActivity
         stage: string;
         count: number;
         value: number;
+        countedValue: number;
+        closed: boolean;
     }[];
     byPerson: PersonActivity[];
 }>;

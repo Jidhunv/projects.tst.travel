@@ -11,6 +11,7 @@ const router = (0, express_1.Router)();
 router.use(auth_1.verifyToken);
 router.get('/', (req, res, next) => questionMaster_controller_1.default.list(req, res, next));
 router.post('/', (req, res, next) => questionMaster_controller_1.default.create(req, res, next));
+router.patch('/stages/:stage', (req, res, next) => questionMaster_controller_1.default.setStage(req, res, next));
 router.patch('/:id', (req, res, next) => questionMaster_controller_1.default.update(req, res, next));
 router.delete('/:id', (req, res, next) => questionMaster_controller_1.default.remove(req, res, next));
 exports.default = router;

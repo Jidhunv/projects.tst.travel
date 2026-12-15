@@ -171,7 +171,9 @@ async function summary(user, input) {
             p.closedLost = r.n;
     }
     // Lead accounts, leads and prospects come first, then the opportunity stages.
-    const pipelineByStage = new Map([...PROSPECT_STAGE_ROWS, ...constants_1.OPPORTUNITY_STAGES.map(stageLabel)].map((s) => [s, { stage: s, count: 0, value: 0 }]));
+    // value is the full amount of the deals in the stage. countedValue is what adds to the pipeline total: a closed
+    // deal's amount is shown but struck off, so it adds zero. closed marks the Close Won and Close Lost rows.
+    const pipelineByStage = new Map([...PROSPECT_STAGE_ROWS, ...constants_1.OPPORTUNITY_STAGES.map(stageLabel)].map((s) => [s, { stage: s, count: 0, value: 0, countedValue: 0, closed: false }]));
     // Lead accounts: accounts whose prospecting is complete. Accounts have no value, so only the count.
     const accountFilter = (sql) => (sql ? `${sql} AND` : 'WHERE');
     const accW = new Where().dateRange('l."createdAt"', f).owners('l."ownerId"', owners).add('TRIM(l.country) = ?', f.country).add('TRIM(l.region) = ?', f.region).build();
@@ -187,6 +189,7 @@ async function summary(user, input) {
         const stage = pipelineByStage.get(PROSPECT_STAGE_LABEL[r.status]);
         stage.count += r.n;
         stage.value += r.value;
+        stage.countedValue += r.value;
     }
     for (const r of pipeline) {
         const p = person(r.owner, names);
@@ -196,9 +199,13 @@ async function summary(user, input) {
             p.pipelineValue += r.value;
         }
         const label = stageLabel(r.stage);
-        const stage = pipelineByStage.get(label) ?? { stage: label, count: 0, value: 0 };
+        const stage = pipelineByStage.get(label) ?? { stage: label, count: 0, value: 0, countedValue: 0, closed: false };
         stage.count += r.n;
         stage.value += r.value;
+        if (open)
+            stage.countedValue += r.value;
+        else
+            stage.closed = true;
         pipelineByStage.set(label, stage);
     }
     for (const r of visits) {

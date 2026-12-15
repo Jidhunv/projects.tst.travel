@@ -19,6 +19,7 @@ const prospectQualification_1 = require("../utils/prospectQualification");
 const prospectOptions_service_1 = require("../services/prospectOptions.service");
 const database_1 = require("../config/database");
 const CompanyType_1 = require("../models/CompanyType");
+const Lead_1 = require("../models/Lead");
 // Access check for a single account that understands "team" (group) scope: a
 // team-scoped user may act on accounts owned by a group co-member, plus their
 // own. Returns silently if allowed, throws 403 otherwise. "all" allows anything.
@@ -478,6 +479,11 @@ class AccountController {
         }
     }
     // --- Buying-committee onboarding ---
+    // True when the user may update at least one prospect (lead) on this account.
+    async canUpdateAProspectOnAccount(req, accountId) {
+        const prospects = await database_1.AppDataSource.getRepository(Lead_1.Lead).find({ where: { accountId } });
+        return prospects.some((p) => (0, auth_1.canAccessRecord)(req.user, 'leads', p.ownerId, 'update', p.assigneeIds));
+    }
     async getStakeholders(req, res, next) {
         try {
             const { accountId } = req.params;
@@ -492,7 +498,13 @@ class AccountController {
     async saveStakeholders(req, res, next) {
         try {
             const { accountId } = req.params;
-            await this.assertCanAccessAccount(req, accountId, 'update');
+            // The committee can be edited from Prospects too: a user who may update a prospect on this
+            // account may update its committee, even without account-level update rights.
+            const account = await account_service_1.default.getAccountById(accountId);
+            const canEditAccount = (0, auth_1.canAccessRecord)(req.user, 'accounts', account.ownerId, 'update', account.assigneeIds);
+            if (!canEditAccount && !(await this.canUpdateAProspectOnAccount(req, accountId))) {
+                throw new errorHandler_1.AppError(403, 'You can only manage contacts for your own accounts');
+            }
             const { stakeholders } = req.body;
             if (!Array.isArray(stakeholders)) {
                 throw new errorHandler_1.AppError(400, 'stakeholders must be an array of { role, name, email, phone, designationId }');

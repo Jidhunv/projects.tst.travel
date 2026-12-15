@@ -15,6 +15,9 @@ async function activeProspectOptions() {
         else if (r.category === 'employeeBand')
             sets.employeeBand.push(r.name);
     }
+    // The Prospecting switch in the Question Master. No row means optional.
+    const [setting] = await database_1.AppDataSource.query(`SELECT mandatory FROM questionnaire_stage_settings WHERE stage = 'Prospecting'`);
+    sets.mandatory = setting ? !!setting.mandatory : false;
     return sets;
 }
 function isProspectOptionCategory(v) {

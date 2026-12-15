@@ -13,6 +13,7 @@ export declare const FIRST_FOUR: readonly string[];
 export declare const WON = "Closed-Won";
 export declare const LOST = "Closed-Lost";
 export declare const questionsFor: (stage: string) => Question[];
+export declare function applyStageSettings(questions: Question[], stageMandatory: Record<string, boolean>): Question[];
 export declare const questionByKey: (key: string) => Question | undefined;
 export declare const HANDOVER = "Handover";
 export declare function prerequisiteStages(target: string): string[];

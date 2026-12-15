@@ -8,6 +8,7 @@ const database_1 = require("../config/database");
 const auth_1 = require("../middleware/auth");
 const errorHandler_1 = require("../middleware/errorHandler");
 const pick_1 = __importDefault(require("../utils/pick"));
+const questionnaire_service_1 = __importDefault(require("../services/questionnaire.service"));
 const questionMaster_1 = require("../utils/questionMaster");
 // The question master for opportunity stages. Who may edit it is set in Role Management: the
 // `questionnaire` privilege (read / create / update / delete).
@@ -75,7 +76,29 @@ class QuestionMasterController {
                 q."createdAt", q."updatedAt",
                 (SELECT COUNT(*) FROM opportunity_answers a WHERE a."questionKey" = q."questionKey") AS "answerCount"
          FROM questions q ORDER BY q.stage, q.position, q."questionKey"`);
-            res.json({ success: true, data: rows.map((r) => ({ ...r, answerCount: num(r.answerCount) })), meta: { stages: questionMaster_1.ALL_STAGE_NAMES, types: questionMaster_1.QTYPES } });
+            const settings = await questionnaire_service_1.default.stageSettings();
+            // Prospecting is optional until its switch is turned on; the deal stages are on unless switched off.
+            const stageMandatory = Object.fromEntries(questionMaster_1.ALL_STAGE_NAMES.map((s) => [s, settings[s] ?? s !== 'Prospecting']));
+            res.json({ success: true, data: rows.map((r) => ({ ...r, answerCount: num(r.answerCount) })), meta: { stages: questionMaster_1.ALL_STAGE_NAMES, types: questionMaster_1.QTYPES, stageMandatory } });
+        }
+        catch (e) {
+            next(e);
+        }
+    }
+    // Turns a stage's mandatory filling on or off. Off: none of the stage's questions block a stage move.
+    async setStage(req, res, next) {
+        try {
+            need(req, 'update', 'change the stage settings');
+            const stage = req.params.stage;
+            if (!questionMaster_1.ALL_STAGE_NAMES.includes(stage))
+                throw new errorHandler_1.AppError(404, 'Stage not found');
+            const mandatory = (req.body || {}).mandatory;
+            if (typeof mandatory !== 'boolean')
+                throw new errorHandler_1.AppError(400, 'Mandatory filling must be on or off');
+            await database_1.AppDataSource.query(`INSERT INTO questionnaire_stage_settings (stage, mandatory, "updatedById", "updatedAt")
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (stage) DO UPDATE SET mandatory = EXCLUDED.mandatory, "updatedById" = EXCLUDED."updatedById", "updatedAt" = NOW()`, [stage, mandatory, req.user.id]);
+            res.json({ success: true, data: { stage, mandatory } });
         }
         catch (e) {
             next(e);

@@ -11,6 +11,7 @@ export interface Answer {
     updatedAt: Date | null;
 }
 declare class QuestionnaireService {
+    stageSettings(): Promise<Record<string, boolean>>;
     bank(): Promise<Question[]>;
     private loadOpp;
     private answersFor;

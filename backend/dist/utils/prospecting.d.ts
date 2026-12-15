@@ -92,6 +92,7 @@ export interface ProspectAccountFields {
 export interface ProspectOptionSets {
     businessType: string[];
     employeeBand: string[];
+    mandatory?: boolean;
 }
 export declare function effectiveAnswers(account: ProspectAccountFields, stored: ProspectAnswers | null | undefined): ProspectAnswers;
 export declare function normaliseProspecting(input: unknown, options: ProspectOptionSets): ProspectAnswers;
@@ -99,6 +100,7 @@ export declare function prospectingProgress(account: ProspectAccountFields, stor
     answers: ProspectAnswers;
     answered: number;
     total: 13;
+    mandatory: boolean;
     complete: boolean;
     missing: string[];
 };

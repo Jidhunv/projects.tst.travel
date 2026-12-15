@@ -3,6 +3,7 @@ import { AppDataSource } from '../config/database';
 import { AuthRequest, canPerformAction } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import pick from '../utils/pick';
+import questionnaireService from '../services/questionnaire.service';
 import { ALL_STAGE_NAMES, QTYPES, STAGE_PREFIX } from '../utils/questionMaster';
 
 // The question master for opportunity stages. Who may edit it is set in Role Management: the
@@ -57,7 +58,27 @@ export class QuestionMasterController {
                 q."createdAt", q."updatedAt",
                 (SELECT COUNT(*) FROM opportunity_answers a WHERE a."questionKey" = q."questionKey") AS "answerCount"
          FROM questions q ORDER BY q.stage, q.position, q."questionKey"`);
-      res.json({ success: true, data: rows.map((r) => ({ ...r, answerCount: num(r.answerCount) })), meta: { stages: ALL_STAGE_NAMES, types: QTYPES } });
+      const settings = await questionnaireService.stageSettings();
+      // Prospecting is optional until its switch is turned on; the deal stages are on unless switched off.
+      const stageMandatory = Object.fromEntries(ALL_STAGE_NAMES.map((s) => [s, settings[s] ?? s !== 'Prospecting']));
+      res.json({ success: true, data: rows.map((r) => ({ ...r, answerCount: num(r.answerCount) })), meta: { stages: ALL_STAGE_NAMES, types: QTYPES, stageMandatory } });
+    } catch (e) { next(e); }
+  }
+
+  // Turns a stage's mandatory filling on or off. Off: none of the stage's questions block a stage move.
+  async setStage(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      need(req, 'update', 'change the stage settings');
+      const stage = req.params.stage;
+      if (!ALL_STAGE_NAMES.includes(stage)) throw new AppError(404, 'Stage not found');
+      const mandatory = (req.body || {}).mandatory;
+      if (typeof mandatory !== 'boolean') throw new AppError(400, 'Mandatory filling must be on or off');
+      await AppDataSource.query(
+        `INSERT INTO questionnaire_stage_settings (stage, mandatory, "updatedById", "updatedAt")
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (stage) DO UPDATE SET mandatory = EXCLUDED.mandatory, "updatedById" = EXCLUDED."updatedById", "updatedAt" = NOW()`,
+        [stage, mandatory, req.user!.id]);
+      res.json({ success: true, data: { stage, mandatory } });
     } catch (e) { next(e); }
   }
 

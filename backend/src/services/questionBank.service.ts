@@ -23,6 +23,13 @@ export async function ensureQuestionBank(): Promise<void> {
         "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`);
     await AppDataSource.query('CREATE INDEX IF NOT EXISTS idx_questions_stage ON questions(stage, position)');
+    await AppDataSource.query(`
+      CREATE TABLE IF NOT EXISTS questionnaire_stage_settings (
+        stage VARCHAR(40) PRIMARY KEY,
+        mandatory BOOLEAN NOT NULL DEFAULT TRUE,
+        "updatedById" UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+        "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`);
     const stageOrder = new Map<string, number>();
     for (const q of QUESTIONS) {
       const pos = (stageOrder.get(q.stage) ?? 0) + 1;

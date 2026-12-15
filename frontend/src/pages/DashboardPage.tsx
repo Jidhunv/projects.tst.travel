@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Card, CardContent, Grid, Typography, CircularProgress, Alert } from '@mui/material';
+import { AttachMoney as OpportunityIcon, CancelOutlined as ClosedLostIcon } from '@mui/icons-material';
 import Layout from '@components/Layout';
 import { api } from '@services/api';
 import { formatCurrency, formatCurrencyCompact } from '@utils/format';
@@ -58,7 +59,26 @@ export default function DashboardPage() {
     );
   }
 
+  // Opportunity buckets cover open deals only (closed stages are excluded in the backend report).
+  const opportunityBuckets = (mis.pipeline.byStage || []).filter((s: any) => s.source === 'opportunity');
+  const opportunityValue = opportunityBuckets.reduce((t: number, s: any) => t + (s.totalValue || 0), 0);
+  const opportunityCount = opportunityBuckets.reduce((t: number, s: any) => t + (s.count || 0), 0);
+
   const cards = [
+    {
+      title: 'Opportunity Value',
+      value: formatCurrencyCompact(opportunityValue),
+      sub: `${opportunityCount} open opportunities`,
+      color: '#8b5cf6',
+      icon: <OpportunityIcon />,
+    },
+    {
+      title: 'Opportunity Closed-Lost',
+      value: formatCurrencyCompact(mis.sales.lostValue),
+      sub: `${mis.sales.lostCount} deals lost`,
+      color: '#ef4444',
+      icon: <ClosedLostIcon />,
+    },
     {
       title: 'Open Pipeline',
       value: formatCurrencyCompact(mis.pipeline.totalOpenValue),
@@ -97,9 +117,12 @@ export default function DashboardPage() {
           <Grid item xs={12} sm={6} md={3} key={i}>
             <Card sx={{ borderLeft: `4px solid ${c.color}` }}>
               <CardContent>
-                <Typography color="textSecondary" gutterBottom variant="body2">
-                  {c.title}
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography color="textSecondary" gutterBottom variant="body2">
+                    {c.title}
+                  </Typography>
+                  {c.icon && <Box sx={{ color: c.color, display: 'flex' }}>{c.icon}</Box>}
+                </Box>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   {c.value}
                 </Typography>

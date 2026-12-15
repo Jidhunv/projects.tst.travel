@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
-  LinearProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  LinearProgress, MenuItem, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { Delete as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import Layout from '@components/Layout';
@@ -23,6 +23,8 @@ export default function QuestionMasterPage() {
   const canDelete = hasPermission('questionnaire', 'delete');
   const [rows, setRows] = React.useState<any[]>([]);
   const [stages, setStages] = React.useState<string[]>([]);
+  const [stageMandatory, setStageMandatory] = React.useState<Record<string, boolean>>({});
+  const [stageBusy, setStageBusy] = React.useState<string>('');
   const [types, setTypes] = React.useState<string[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
@@ -36,6 +38,7 @@ export default function QuestionMasterPage() {
       const r = await api.getQuestionMaster();
       setRows(r.data.data || []);
       setStages(r.data.meta?.stages || []);
+      setStageMandatory(r.data.meta?.stageMandatory || {});
       setTypes(r.data.meta?.types || []);
       setError('');
     } catch (e) { setError(errMsg(e, 'Could not load the question master')); } finally { setLoading(false); }
@@ -68,6 +71,16 @@ export default function QuestionMasterPage() {
     try { await api.updateQuestion(q.id, { isActive: !q.isActive }); await load(); } catch (e) { setError(errMsg(e, 'Could not change the question')); }
   };
 
+  // Turning a stage's mandatory filling off or on. The server saves it; the page then reloads the truth.
+  const toggleStage = async (stage: string, mandatory: boolean) => {
+    setStageBusy(stage);
+    try {
+      await api.setStageMandatory(stage, mandatory);
+      setNotice(`${stage}: mandatory filling is now ${mandatory ? 'on' : 'off'}.`);
+      await load();
+    } catch (e) { setError(errMsg(e, `Could not change mandatory filling for ${stage}`)); } finally { setStageBusy(''); }
+  };
+
   const remove = async (q: any) => {
     if (!window.confirm(`Delete "${q.text}"?`)) return;
     try { await api.deleteQuestion(q.id); setNotice('Question deleted.'); await load(); } catch (e) { setError(errMsg(e, 'Could not delete the question')); }
@@ -91,7 +104,17 @@ export default function QuestionMasterPage() {
 
       {grouped.map((g) => (
         <Box key={g.stage} sx={{ mb: 3 }}>
-          <Typography variant="h6" gutterBottom>{g.stage} <Typography component="span" variant="body2" color="text.secondary">({g.items.length})</Typography></Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+            <Typography variant="h6">{g.stage} <Typography component="span" variant="body2" color="text.secondary">({g.items.length})</Typography></Typography>
+            <Tooltip title={stageMandatory[g.stage] === false ? 'Off: the questions of this stage do not block moving a deal on' : 'On: the required questions of this stage must be answered before a deal can move on'}>
+              <FormControlLabel
+                sx={{ ml: 1 }}
+                control={<Switch size="small" checked={stageMandatory[g.stage] !== false} disabled={!canEdit || stageBusy === g.stage || loading}
+                  onChange={(e) => toggleStage(g.stage, e.target.checked)} inputProps={{ 'aria-label': `Mandatory filling for ${g.stage}` }} />}
+                label={<Typography variant="body2">Mandatory filling {stageMandatory[g.stage] === false ? 'off' : 'on'}</Typography>}
+              />
+            </Tooltip>
+          </Box>
           <Box sx={{ overflowX: 'auto' }}>
             <Table size="small">
               <TableHead>

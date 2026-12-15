@@ -75,6 +75,8 @@ export interface ProspectAccountFields {
 export interface ProspectOptionSets {
   businessType: string[];
   employeeBand: string[];
+  // Whether the prospecting questions must be answered (the Question Master's Prospecting switch). Off by default.
+  mandatory?: boolean;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -221,12 +223,16 @@ export function prospectingProgress(account: ProspectAccountFields, stored: Pros
   // The tier is shown on Account Info from the account, or else from the questionnaire, so either one counts.
   const blankInfo = ACCOUNT_INFO_FIELDS.filter((f) =>
     f === 'tier' ? !String(answers.tier ?? '').trim() : !String(account[f] ?? '').trim());
-  const missing = [...new Set([...unanswered, ...blankInfo])];
+  // When the prospecting questions are optional, unanswered questions do not hold the account back. Blank
+  // Account Info fields still do.
+  const mandatory = options.mandatory !== false;
+  const missing = [...new Set([...(mandatory ? unanswered : []), ...blankInfo])];
   const total = PROSPECT_QUESTIONS.length;
   return {
     answers,
     answered: total - unanswered.length,
     total,
+    mandatory,
     complete: missing.length === 0,
     missing,
   };

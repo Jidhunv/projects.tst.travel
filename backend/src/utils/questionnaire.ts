@@ -88,6 +88,21 @@ export const QUESTIONS: Question[] = [
   { key: 'LOST-4a', stage: 'Closed-Lost', mandatory: true, type: 'yesno', text: 'Was a recovery or future follow-up agreed?' },
   { key: 'LOST-4b', stage: 'Closed-Lost', mandatory: false, type: 'date', text: 'On what date is the follow-up?' },
   { key: 'LOST-5', stage: 'Closed-Lost', mandatory: false, type: 'text', text: 'What lesson should the company record to improve future sales?', help: 'Optional' },
+  // Prospecting questionnaire (account information on the Leads page). Optional by default; the Question Master
+  // switch for the Prospecting stage turns it on. The answers are saved on the account, not on a deal.
+  { key: 'PRO-01', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Full legal or trading name of the company' },
+  { key: 'PRO-02', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Company website or other verifiable business profile' },
+  { key: 'PRO-03', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Country, region and city of the business' },
+  { key: 'PRO-04', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Industry' },
+  { key: 'PRO-05', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Tier' },
+  { key: 'PRO-06', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Primary business contact (name, designation, and an email or phone)' },
+  { key: 'PRO-07', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Owner' },
+  { key: 'PRO-08', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Business type (one or more)' },
+  { key: 'PRO-09', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Number of employees (one or more)' },
+  { key: 'PRO-10', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Branches (one or more, typed as text)' },
+  { key: 'PRO-11', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Source of this account information' },
+  { key: 'PRO-12', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Verification date and source' },
+  { key: 'PRO-13', stage: 'Prospecting', mandatory: false, type: 'text', text: 'Prospecting notes' },
 ];
 
 // Open stages in order. Qualification is the legacy first stage: existing deals keep it, but new
@@ -98,6 +113,13 @@ export const WON = 'Closed-Won';
 export const LOST = 'Closed-Lost';
 
 export const questionsFor = (stage: string) => QUESTIONS.filter((q) => q.stage === stage);
+
+// Each stage has an on/off switch for mandatory filling. When a stage's switch is off, none of its
+// questions block a gate (they stay visible and can still be answered). A stage with no saved
+// setting is on, so existing behaviour is unchanged until someone turns a stage off.
+export function applyStageSettings(questions: Question[], stageMandatory: Record<string, boolean>): Question[] {
+  return questions.map((q) => ({ ...q, mandatory: q.mandatory && stageMandatory[q.stage] !== false }));
+}
 export const questionByKey = (key: string) => QUESTIONS.find((q) => q.key === key);
 
 // Stages that must be fully answered before a deal may move INTO `target`.

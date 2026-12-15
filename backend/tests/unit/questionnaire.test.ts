@@ -1,4 +1,23 @@
-import { QUESTIONS, questionsFor, prerequisiteStages, visibleStages, validateValue, questionByKey, statusForStage, WON, LOST } from '../../src/utils/questionnaire';
+import { QUESTIONS, questionsFor, prerequisiteStages, visibleStages, validateValue, questionByKey, statusForStage, applyStageSettings, WON, LOST } from '../../src/utils/questionnaire';
+
+describe('stage mandatory switch', () => {
+  it('keeps every question as it is when no stage is turned off', () => {
+    const out = applyStageSettings(QUESTIONS, {});
+    expect(out.map((q) => q.mandatory)).toEqual(QUESTIONS.map((q) => q.mandatory));
+  });
+
+  it('makes every question of a turned-off stage optional, and leaves other stages alone', () => {
+    const out = applyStageSettings(QUESTIONS, { Demonstration: false });
+    expect(out.filter((q) => q.stage === 'Demonstration').every((q) => !q.mandatory)).toBe(true);
+    expect(out.filter((q) => q.stage === 'Proposal')).toEqual(QUESTIONS.filter((q) => q.stage === 'Proposal'));
+  });
+
+  it('never makes an optional question mandatory when its stage is turned on', () => {
+    const out = applyStageSettings(QUESTIONS, { Demonstration: true });
+    expect(out.find((q) => q.key === 'ENG-05')?.mandatory).toBe(false);
+    expect(out.find((q) => q.key === 'NEG-08')?.mandatory).toBe(false);
+  });
+});
 
 describe('question bank', () => {
   it('has unique keys', () => {

@@ -745,6 +745,7 @@ export default function LeadsPage({ variant = 'lead' }: { variant?: 'lead' | 'ac
                   value={prospectingAnswers}
                   onChange={(next) => { setProspectingAnswers(next); if (next.tier) setFormData((f) => ({ ...f, tier: next.tier as string })); }}
                   options={prospectOptions}
+                  mandatory={(editingAccount as any)?.prospecting?.mandatory === true}
                   basic={{
                     name: formData.name,
                     website: formData.website,

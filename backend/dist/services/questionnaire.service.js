@@ -15,10 +15,20 @@ const isEarlier = (a, b) => {
     return order.indexOf(a) >= 0 && order.indexOf(b) >= 0 && order.indexOf(a) < order.indexOf(b);
 };
 class QuestionnaireService {
+    // The on/off switch for mandatory filling, per stage. A stage with no row is on.
+    async stageSettings() {
+        const rows = await database_1.AppDataSource.query('SELECT stage, mandatory FROM questionnaire_stage_settings');
+        return Object.fromEntries(rows.map((r) => [r.stage, !!r.mandatory]));
+    }
     // The live question master. Retired questions are hidden here, but their saved answers are kept.
+    // A stage whose mandatory switch is off has all its questions returned as optional, so every gate
+    // and every screen reads the same flags.
     async bank() {
-        const rows = await database_1.AppDataSource.query('SELECT "questionKey", stage, position, text, type, mandatory, options, help FROM questions WHERE "isActive" = TRUE ORDER BY stage, position, "questionKey"');
-        return rows.map(toQuestion);
+        const [rows, settings] = await Promise.all([
+            database_1.AppDataSource.query('SELECT "questionKey", stage, position, text, type, mandatory, options, help FROM questions WHERE "isActive" = TRUE ORDER BY stage, position, "questionKey"'),
+            this.stageSettings(),
+        ]);
+        return (0, questionnaire_1.applyStageSettings)(rows.map(toQuestion), settings);
     }
     async loadOpp(oppId) {
         const [opp] = await database_1.AppDataSource.query('SELECT id, stage, "accountId" FROM opportunities WHERE id = $1', [oppId]);

@@ -251,7 +251,21 @@ export default function ProspectsPage() {
         return;
       }
       // If this customer is already a prospect (for another product), the new prospects go straight to Prospect.
-      const existing = await api.getLeads(1, 50, { accountId: form.accountId, status: 'all' }).then((r) => (r.data.data || []) as any[]).catch(() => [] as any[]);
+      // A failed lookup stops the save: a duplicate must never slip through because the check did not run.
+      let existing: any[];
+      let sameEmail: any[];
+      try {
+        existing = (await api.getLeads(1, 50, { accountId: form.accountId, status: 'all' })).data.data || [];
+        const email = String(form.email ?? '').trim();
+        sameEmail = email
+          ? ((await api.getLeads(1, 50, { search: email, status: 'all' })).data.data || []).filter(
+              (x: any) => String(x.email ?? '').trim().toLowerCase() === email.toLowerCase()
+            )
+          : [];
+      } catch (e: any) {
+        alert(`Could not check for duplicates, so the prospect was not created: ${e?.response?.data?.error || e?.message || 'request failed'}`);
+        return;
+      }
       // The same product cannot be a prospect twice for this customer.
       const duplicateProducts = existing.filter((x) => form.productIds.includes(x.productId));
       if (duplicateProducts.length) {
@@ -259,9 +273,16 @@ export default function ProspectsPage() {
         alert(`${form.company || 'This customer'} is already a prospect for ${names}. Choose a different product.`);
         return;
       }
-      const alreadyProspect = existing.some((x) => x.status === 'Prospect');
-      if (alreadyProspect && !window.confirm(`${form.company || 'This customer'} is already a prospect. Are you sure you want to create it again as a prospect for this product?`)) {
-        return;
+      // Warn about any duplicate: another prospect for this customer, or one with the same email. Confirm before creating.
+      const duplicates = [...new Map([...existing, ...sameEmail].map((x: any) => [x.id, x])).values()];
+      if (duplicates.length) {
+        const lines = duplicates.slice(0, 8).map((x: any) =>
+          `- ${`${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || 'Unnamed'} | ${x.email || '-'} | ${x.account?.name || x.company || '-'} | ${x.productName || 'no product'} | ${x.status}`
+        );
+        const more = duplicates.length > 8 ? `\n...and ${duplicates.length - 8} more` : '';
+        if (!window.confirm(`Possible duplicate: ${duplicates.length} existing prospect(s) match this customer or email:\n${lines.join('\n')}${more}\n\nCreate this prospect anyway?`)) {
+          return;
+        }
       }
       // The answers are kept on the account, so they are asked once and reused for every product.
       await api.updateAccount(form.accountId, { leadQualification: lqAnswers });
@@ -375,14 +396,12 @@ export default function ProspectsPage() {
   // Converts the prospect to an opportunity at Customer engagement, then opens the Opportunities page.
   const handleConvertToOpportunity = async () => {
     if (!openEdit) return;
-    const missing = CUSTOMER_ENGAGEMENT.filter((q) => !(engagement[q.key] || '').trim());
-    if (missing.length) {
-      setSaveError(`Answer the Customer engagement questions first: ${missing.map((q) => q.key).join(', ')}`);
-      return;
-    }
     try {
+      // Customer engagement questions are optional: only the answered ones are sent.
       await apiClient.post(`/leads/${openEdit.id}/convert-to-opportunity`, {
-        engagement: Object.fromEntries(CUSTOMER_ENGAGEMENT.map((q) => [q.key, engagement[q.key].trim()])),
+        engagement: Object.fromEntries(
+          CUSTOMER_ENGAGEMENT.filter((q) => (engagement[q.key] || '').trim()).map((q) => [q.key, engagement[q.key].trim()])
+        ),
       });
       setEngagementOpen(false);
       setOpenEdit(null);
@@ -887,6 +906,9 @@ export default function ProspectsPage() {
             ) : (
               <Button onClick={() => { setOpenCreate(false); setOpenEdit(null); }}>Cancel</Button>
             )}
+            {openEdit && canDelete && (
+              <Button color="error" onClick={() => handleDelete(openEdit.id)}>Delete</Button>
+            )}
             {openEdit && !['Converted', 'Disqualified'].includes(openEdit.status) && (
               <Button color="error" onClick={handleDisqualify}>Disqualify</Button>
             )}
@@ -912,7 +934,7 @@ export default function ProspectsPage() {
           <DialogContent sx={{ pt: 2 }}>
             <Stack spacing={2} sx={{ mt: 1 }}>
               {CUSTOMER_ENGAGEMENT.map((q) => (
-                <TextField error={!String(engagement[q.key] || '').trim()} required
+                <TextField
                   key={q.key}
                   fullWidth
                   multiline

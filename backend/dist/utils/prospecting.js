@@ -180,12 +180,16 @@ function prospectingProgress(account, stored, options) {
     // Account Info fields left blank also hold the account back from becoming a lead.
     // The tier is shown on Account Info from the account, or else from the questionnaire, so either one counts.
     const blankInfo = exports.ACCOUNT_INFO_FIELDS.filter((f) => f === 'tier' ? !String(answers.tier ?? '').trim() : !String(account[f] ?? '').trim());
-    const missing = [...new Set([...unanswered, ...blankInfo])];
+    // When the prospecting questions are optional, unanswered questions do not hold the account back. Blank
+    // Account Info fields still do.
+    const mandatory = options.mandatory !== false;
+    const missing = [...new Set([...(mandatory ? unanswered : []), ...blankInfo])];
     const total = exports.PROSPECT_QUESTIONS.length;
     return {
         answers,
         answered: total - unanswered.length,
         total,
+        mandatory,
         complete: missing.length === 0,
         missing,
     };
